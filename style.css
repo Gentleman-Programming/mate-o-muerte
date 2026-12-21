@@ -1,0 +1,22 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #080412; overflow: hidden; overscroll-behavior: none; }
+#game { position: fixed; inset: 0; display: grid; place-items: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+canvas { width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; image-rendering: pixelated; display: block; touch-action: none; }
+
+#pad, #rotate { display: none; }
+.touch.playing #pad { display: block; }
+#stick { position: fixed; left: calc(18px + env(safe-area-inset-left)); bottom: 18px; width: 150px; height: 150px; border-radius: 50%; background: #ffffff14; border: 2px solid #ffffff30; touch-action: none; }
+#knob { position: absolute; inset: 45px; border-radius: 50%; background: #7dff5a88; pointer-events: none; }
+#buttons { position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: 14px; width: 210px; height: 190px; }
+#pad button { position: absolute; width: 68px; height: 68px; border-radius: 50%; border: 2px solid #ffffff50; background: #1a103cb0; color: #fff; font: 700 11px/1 ui-monospace, monospace; touch-action: none; }
+#pad button.on { background: #7dff5aa0; }
+#pad [data-act=shoot] { right: 0; bottom: 0; width: 86px; height: 86px; border-color: #ff6a3c; }
+#pad [data-act=jump] { right: 94px; bottom: 0; border-color: #6ff5ff; }
+#pad [data-act=special] { right: 62px; bottom: 78px; border-color: #ff4fc3; }
+#pad .small { width: 50px; height: 50px; }
+#pad [data-act=swap] { right: 0; bottom: 98px; }
+#pad [data-act=pause] { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: 8px; width: 42px; height: 42px; }
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate { display: block; position: fixed; inset: auto 0 12%; text-align: center; color: #7dff5a; font: 700 18px ui-monospace, monospace; }
+}

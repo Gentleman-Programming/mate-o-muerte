@@ -168,6 +168,7 @@ export class World {
     s.hurt = 5;
     if (s.hp > 0) { this.sfx('hit', s.x); return; }
     s.dead = true;
+    for (const q of this.solids) if (q.kind === 'crate' && !q.dead && q.x === s.x && q.y + q.h === s.y) q.y += s.h; // the stack comes down
     this.stats.crates++;
     if (p) p.score += 50;
     const x = s.x + s.w / 2, y = s.y + s.h / 2;
@@ -539,7 +540,7 @@ export class World {
       b.y += b.vy;
       if (!this.onScreen(b.x, b.y, 260) || b.y > this.level.bottom + 60) { b.life = 0; continue; }
       if (b.kind === 'wave') { if (!solidAt(this.solids, b.x, b.y + 4)) b.life = 0; }
-      else if (b.kind !== 'ghost' && b.kind !== 'missile' && (b.g || !this.boss)) this.landBolt(b);
+      else if (b.kind !== 'ghost' && b.kind !== 'missile') this.landBolt(b);
       if (b.life <= 0) { if (b.fuse) this.explode(b.x, b.y, b.boom, true); continue; }
       if (b.silent) continue;
       for (const p of this.players) {

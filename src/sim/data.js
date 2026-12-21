@@ -71,17 +71,17 @@ export const ENEMIES = {
 };
 
 export const BOSSES = {
-  b1: { name: 'YAGUARETÉ-TEK', hp: 120, w: 170, h: 100 },
-  b2: { name: 'EL COLECTIVO 666', hp: 150, w: 210, h: 120 },
-  b3: { name: 'LA LUZ MALA', hp: 140, w: 90, h: 150, fly: true },
+  b1: { name: 'YAGUARETÉ-TEK', hp: 135, w: 170, h: 100 },
+  b2: { name: 'EL COLECTIVO 666', hp: 175, w: 210, h: 120 },
+  b3: { name: 'LA LUZ MALA', hp: 170, w: 90, h: 150, fly: true },
   b4: { name: 'SARGENTO TOPADORA', hp: 190, w: 190, h: 150 },
   b5: { name: 'EL ZONDA', hp: 170, w: 90, h: 180 },
-  b6: { name: 'ABOMINABLE ACONCAGUA', hp: 200, w: 130, h: 160 },
-  b7: { name: 'LA PRENSA 3000', hp: 210, w: 160, h: 190 },
+  b6: { name: 'ABOMINABLE ACONCAGUA', hp: 250, w: 130, h: 160 },
+  b7: { name: 'LA PRENSA 3000', hp: 270, w: 160, h: 190 },
   b8: { name: 'GUALICHO', hp: 210, w: 150, h: 130 },
   b9: { name: 'LA REINA MEDUSA', hp: 200, w: 110, h: 150, fly: true },
   b10a: { name: 'YERMA-9000', hp: 150, w: 150, h: 170, fly: true, next: 'b10b' },
   b10b: { name: 'YERMA-9000: DESATADA', hp: 160, w: 60, h: 130, next: 'b10c' },
   b10c: { name: 'YERMA-9000: NÚCLEO', hp: 220, w: 170, h: 170, fly: true },
-  b11: { name: 'CHORIPÁN SUPREMO', hp: 170, w: 130, h: 140 },
+  b11: { name: 'CHORIPÁN SUPREMO', hp: 230, w: 130, h: 140 },
 };

@@ -5,6 +5,7 @@ let requested, track, timer;
 let cursor = 0;
 let nextTime = 0;
 let ducked = false;
+const EFFECTS_BOOST = 1.9; // shots and explosions have to cut through the band
 const waves = {};
 const lastShot = new Map();
 const hidden = () => globalThis.document?.hidden;
@@ -27,16 +28,34 @@ function pulse(duty) {
   return ctx.createPeriodicWave(real, imag);
 }
 
+/** Transparent up to 0.6 and then bends towards 0.95, so stacked explosions never clip. */
+function limiter() {
+  const KNEE = 0.6, TOP = 0.95, RANGE = 3;
+  const curve = Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = (i / 2048 - 1) * RANGE, a = Math.abs(x);
+    return a <= KNEE ? x : Math.sign(x) * (KNEE + (TOP - KNEE) * Math.tanh((a - KNEE) / (TOP - KNEE)));
+  });
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = curve;
+  // The curve covers -1..1 of its input, so the signal is scaled into it.
+  const input = ctx.createGain();
+  input.gain.value = 1 / RANGE;
+  input.connect(shaper);
+  return { input, output: shaper };
+}
+
 function setup() {
   const compressor = ctx.createDynamicsCompressor();
   compressor.threshold.value = -13;
   compressor.ratio.value = 5;
   compressor.attack.value = 0.003;
   compressor.release.value = 0.16;
-  compressor.connect(ctx.destination);
+  const { input, output } = limiter();
+  compressor.connect(input);
+  output.connect(ctx.destination);
   master = gain(compressor, audio.muted ? 0 : 0.85);
   music = gain(master, musicLevel());
-  effects = gain(master, audio.sfxVolume);
+  effects = gain(master, audio.sfxVolume * EFFECTS_BOOST);
   echo = ctx.createDelay();
   echo.delayTime.value = 0.175;
   echo.connect(gain(music, 0.13));
@@ -76,13 +95,17 @@ function panTo(output, pan) {
 
 // A source always has a finite stop time. The shared LFO's outbound edge
 // needs explicit removal, unlike the one-way source -> envelope -> bus path.
-function sound(output, time, type, from, to, duration, level, sustain = false) {
+function sound(output, time, type, from, to, duration, level, sustain = false, punch = false) {
   const env = gain(output, 0);
   const end = time + duration;
   env.gain.setValueAtTime(0, time);
   env.gain.linearRampToValueAtTime(level, time + 0.004);
   if (sustain) env.gain.linearRampToValueAtTime(level * 0.72, end - 0.018);
-  env.gain.exponentialRampToValueAtTime(0.0001, end);
+  if (punch) {
+    // Effects keep their body: a full 80 dB decay would leave only the click.
+    env.gain.exponentialRampToValueAtTime(level * 0.09, end - 0.012);
+    env.gain.linearRampToValueAtTime(0, end);
+  } else env.gain.exponentialRampToValueAtTime(0.0001, end);
   let source, pitch;
   if (type === 'noise' || type === 'hiss') {
     source = ctx.createBufferSource();
@@ -272,7 +295,7 @@ export const audio = {
     lastShot.set(name, now);
     const output = panTo(effects, pan);
     for (const [type, from, to, duration, level, delay = 0] of sounds[name]) {
-      sound(output, now + delay, type, from, to, duration, level);
+      sound(output, now + delay, type, from, to, duration, level, false, true);
     }
   },
   duck(on) {
@@ -289,6 +312,6 @@ export const audio = {
   },
   setSfxVolume(value) {
     audio.sfxVolume = clamp(value);
-    smooth(effects, audio.sfxVolume);
+    smooth(effects, audio.sfxVolume * EFFECTS_BOOST);
   },
 };

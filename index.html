@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#080412">
+  <meta name="description" content="MATE O MUERTE: un run & gun retro de 10 niveles. Una IA se robó toda la yerba de la galaxia. Andá a buscarla.">
+  <title>MATE O MUERTE</title>
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game">
+    <canvas width="960" height="540" aria-label="MATE O MUERTE, videojuego run and gun"></canvas>
+    <div id="pad" aria-hidden="true">
+      <div id="stick"><div id="knob"></div></div>
+      <button data-act="pause" class="small">II</button>
+      <div id="buttons">
+        <button data-act="swap" class="small">ARMA</button>
+        <button data-act="special">ESP</button>
+        <button data-act="jump">SALTO</button>
+        <button data-act="shoot" class="big">FUEGO</button>
+      </div>
+    </div>
+    <p id="rotate">Girá el teléfono para jugar 🧉</p>
+  </main>
+  <noscript>Este juego necesita JavaScript.</noscript>
+  <script type="module">
+    import { boot, debug } from './src/game.js';
+    if (new URLSearchParams(location.search).has('debug')) window.mate = debug;
+    boot(document.querySelector('#game'));
+  </script>
+</body>
+</html>
