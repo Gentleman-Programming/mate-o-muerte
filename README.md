@@ -107,6 +107,10 @@ Es un sitio estático con rutas relativas: para publicarlo alcanza con subir la 
 | **Herramientas de IA** | Gentle Shell con Claude Opus 5.6 (código, diseño y música) y Codex CLI (todo el arte) |
 | **Tiempo de desarrollo** | Alrededor de una hora y cuarto, sin contar esta documentación |
 
+## Licencia
+
+[MIT](LICENSE).
+
 ---
 
 <div align="center">

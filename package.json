@@ -2,6 +2,7 @@
   "name": "mate-o-muerte",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "MATE O MUERTE: a retro run & gun for the Gentleman Game Jam",
   "scripts": {
