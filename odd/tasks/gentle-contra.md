@@ -27,7 +27,7 @@ Stack: vanilla ES modules + Canvas 2D + WebAudio, no build step, no runtime depe
 - T4 (S7, S10, S16) Screens, HUD, story, ranking, achievements, Konami, co-op, gamepad, touch. inline — done, f1bafec + the readability commit after it
 - T5 (S8) Chiptune music + SFX synth. inline — done, b21e2b0, levels and limiter in f1bafec
 - T6 (S9) Completability bot test, browser playtest, balance. inline — done, b21e2b0 (bot), f1bafec (balance)
-- T7 (S11) README and delivery sheet. inline — done, the README commit; public links pending on the user
+- T7 (S11) README and delivery sheet. inline — done, the README commit; public links in the README
 
 ## Log
 - L1 2026-12-21 User request, verbatim: "gentle hermoso de mi vida, vamos a hacer una locura!!!" + the "Gentleman Game Jam: 10 niveles, 3 vidas" brief (its requirements are quoted verbatim in S1–S11) + "para esto te voy a explicar como lo vamos a hacer, vamos a crear los personajes, backgrounds, assets y demsa utilizando codex cli, quiero que los backgrounds sean parallax estilo hollow knight para poder brindar profundidad. Para poder hacer los movimientos pide a cada personaje una postura diferente para cada accion que tenga que emitir, ademas de eso para cada jefe lo mismo. Y para el salto vamos a hacerlo exactamente como el contra de super family que uno giraba y mientras estaba en el giro podia elegir las direcciones para disparar". Judging: gameplay 30, compliance 20, creativity 15, visuals 15, technical 10, audio 10.
@@ -42,3 +42,5 @@ Stack: vanilla ES modules + Canvas 2D + WebAudio, no build step, no runtime depe
 - L10 Evidence: `npm test` 83/83; the browser starts all 11 levels and their boss intros with no runtime errors; the bot finishes 11/11 levels on 6 seeds; offline audio render peaks at 0.94. Gamepad and touch were checked with simulated events only, not on real hardware; difficulty was measured with a bot, not with people.
 - L11 Slices: every commit is past the ~400-line slice (new game from scratch); the delivery shape is chosen when publishing.
 - L12 2026-12-21 User: "lo unico para corregirte, el gaucho en sus assets no tiene bigote jaja". Cause: the Facon prompt never named the moustache, so only the portrait and the pictures had it. Fix: prompt corrected and `hero_facon_a`, `_b` and `_spin` generated again.
+- L13 2026-12-21 User: "subilo a un repo publico en la org de gentleman programming y hace la mejor documentacion posible". Delivery: `feat/game` fast-forwarded into `main`, public repo `Gentleman-Programming/mate-o-muerte`, GitHub Pages from `main`.
+- L14 2026-12-21 User: "agregale los tags para que aparezcan en el gentle hub de gentlemanprogramming.com". Evidence: the hub's "Bring your work" section asks for the `gentle-hub-project` topic on community projects; `gentle-shell-package` is only for Shell resources.
