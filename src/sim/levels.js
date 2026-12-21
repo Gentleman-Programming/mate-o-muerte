@@ -79,7 +79,7 @@ const L = -1, R = 1;
 const LEVELS = [
   // 1. Basic combat: every control is taught by the terrain.
   () => new Builder({ id: 'l1', name: 'SELVA MISIONERA', hint: 'RECUPERÁ LA YERBA', boss: 'b1', weather: 'spores', song: 'l1', arenaPlats: [[150, 110, 150], [660, 110, 150]] })
-    .g(900).sign(250, 'move').sign(620, 'shoot').prop(420).e('trooper', 860).c(700, 0, 'star')
+    .g(900).sign(250, 'move').sign(620, 'shoot').prop(420).e('trooper', 860, 0, { near: 320 }).c(700, 0, 'star')
     .g(520, 372).e('trooper', 260).e('trooper', 430).sign(120, 'jump')
     .gap(110)
     .g(700, 432).p(200, 105).e('sniper', 260, 105).e('trooper', 560).pod('spread', 420).sign(60, 'aim')

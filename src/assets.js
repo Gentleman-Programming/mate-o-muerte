@@ -77,3 +77,11 @@ export function tilePattern(ctx, place, cell) {
   }
   return patterns.get(key);
 }
+
+/** Draws a whole frame as big as it fits, standing on the bottom of the box and centered. */
+export function drawFit(ctx, id, n, x, y, w, h) {
+  const img = images.get(id), f = atlas.sheets[id]?.frames[n];
+  if (!img || !f) return;
+  const k = Math.min(w / f.w, h / f.h, 1);
+  ctx.drawImage(img, f.x, f.y, f.w, f.h, Math.round(x + (w - f.w * k) / 2), Math.round(y + h - f.h * k), Math.round(f.w * k), Math.round(f.h * k));
+}

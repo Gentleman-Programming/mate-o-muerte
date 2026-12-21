@@ -21,13 +21,13 @@ Stack: vanilla ES modules + Canvas 2D + WebAudio, no build step, no runtime depe
 - S16 Replay: "Si lo juego, pierdo las tres vidas y quiero volver a empezar, hicieron las cosas bien."
 
 ## Tasks
-- T1 (S12, S13, S15) Codex art pipeline: manifest, generator, slicer. inline — in progress
-- T2 (S3, S4, S14) Engine, player, weapons, collisions + tests. inline — pending
-- T3 (S5, S6) Enemies, bosses, 10 levels + secret level. inline — pending
-- T4 (S7, S10, S16) Screens, HUD, story, ranking, achievements, Konami, co-op, gamepad, touch. inline — pending
-- T5 (S8) Chiptune music + SFX synth. inline — pending
-- T6 (S9) Completability bot test, browser playtest, balance. inline — pending
-- T7 (S11) README and delivery sheet. inline — pending
+- T1 (S12, S13, S15) Codex art pipeline: manifest, generator, slicer. inline — done, 59af849
+- T2 (S3, S4, S14) Engine, player, weapons, collisions + tests. inline — done, b21e2b0
+- T3 (S5, S6) Enemies, bosses, 10 levels + secret level. inline — done, b21e2b0
+- T4 (S7, S10, S16) Screens, HUD, story, ranking, achievements, Konami, co-op, gamepad, touch. inline — done, f1bafec + the readability commit after it
+- T5 (S8) Chiptune music + SFX synth. inline — done, b21e2b0, levels and limiter in f1bafec
+- T6 (S9) Completability bot test, browser playtest, balance. inline — done, b21e2b0 (bot), f1bafec (balance)
+- T7 (S11) README and delivery sheet. inline — done, the README commit; public links pending on the user
 
 ## Log
 - L1 2026-12-21 User request, verbatim: "gentle hermoso de mi vida, vamos a hacer una locura!!!" + the "Gentleman Game Jam: 10 niveles, 3 vidas" brief (its requirements are quoted verbatim in S1–S11) + "para esto te voy a explicar como lo vamos a hacer, vamos a crear los personajes, backgrounds, assets y demsa utilizando codex cli, quiero que los backgrounds sean parallax estilo hollow knight para poder brindar profundidad. Para poder hacer los movimientos pide a cada personaje una postura diferente para cada accion que tenga que emitir, ademas de eso para cada jefe lo mismo. Y para el salto vamos a hacerlo exactamente como el contra de super family que uno giraba y mientras estaba en el giro podia elegir las direcciones para disparar". Judging: gameplay 30, compliance 20, creativity 15, visuals 15, technical 10, audio 10.
@@ -37,3 +37,7 @@ Stack: vanilla ES modules + Canvas 2D + WebAudio, no build step, no runtime depe
 - L5 Context backstop fired: T5 (audio) and the slicer half of T1 go to two parallel workers; engine, levels and render stay inline.
 - L6 2026-12-21 User, about spin variant 2 (upside down): "aca lo mismo la pierna". The game uses only variant 1 of each `hero_*_spin`, rotated by the engine.
 - L7 2026-12-21 User, about the middle column of the spin sheets: "en todsa estas estan mal". Slicer exports only variant 1.
+- L8 2026-12-21 User: "fijate que las imagenes no entran en cuadro, ej: cuando muestras el personaje y su frase al iniciio de cada nivel no entra , lo mismo en las animaciones de entrada y demas, llega un momento como cuando aparece le personaje villano que ni se ve". Fix: whole portraits and pictures (drawFit, 3:2 slides), boss banner moved off the boss, title art recomposed.
+- L9 2026-12-21 User, about the victory screen: "aca no se ve bien la letra con el fondo". Fix: solid panels behind victory/game over text, full font outline, HUD plates.
+- L10 Evidence: `npm test` 83/83; the browser starts all 11 levels and their boss intros with no runtime errors; the bot finishes 11/11 levels on 6 seeds; offline audio render peaks at 0.94. Gamepad and touch were checked with simulated events only, not on real hardware; difficulty was measured with a bot, not with people.
+- L11 Slices: every commit is past the ~400-line slice (new game from scratch); the delivery shape is chosen when publishing.

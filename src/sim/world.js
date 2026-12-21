@@ -1,5 +1,5 @@
 import { BOSSES, ENEMIES, HEROES, START_LIVES, VIEW } from './data.js';
-import { bodyHits, clamp, floorBelow, makeRng, overlap, solidAt } from './physics.js';
+import { clamp, floorBelow, makeRng, overlap, solidAt } from './physics.js';
 import { addMeter, hurtBox, hurtPlayer, makePlayer, stepPlayer, takePickup, METER_MAX } from './player.js';
 import { DEAD, enemyArmor, makeEnemy, stepEnemy } from './enemies.js';
 import { DEFEATED, makeBoss, stepBoss } from './bosses.js';
@@ -285,7 +285,7 @@ export class World {
       this.text(c.x, c.y - 120, 'CHECKPOINT', '#7dff5a');
     }
     for (const s of this.level.spawns) {
-      if (s.done) continue;
+      if (s.done || this.phase !== 'play') continue;
       if (s.x < this.cam.x + VIEW.w + (s.near ? -s.near : 70) && s.x > this.cam.x - 200) { s.done = true; this.spawn(s.type, s.x, s.y, s.opts); }
     }
     for (const s of this.level.streams) {
@@ -647,4 +647,4 @@ export class World {
   snapCamera() { this.cam = this.cameraTarget(); }
 }
 
-export { bodyHits, HEROES, METER_MAX };
+export { HEROES, METER_MAX };

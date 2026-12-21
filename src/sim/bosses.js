@@ -348,7 +348,7 @@ const brains = {
     else if (b.st === 'beam') {
       b.frame = since(b) < 56 ? 1 : 2;
       b.y += (b.arena.floor - 10 - b.y) * 0.05;
-      if (at(b, 4)) { b.x = b.x; w.sfx('charge'); w.zone({ x: b.arena.x, y: b.arena.floor - 116, w: 960, h: 116, warn: 60, life: 50, kind: 'beam' }); }
+      if (at(b, 4)) { w.sfx('charge'); w.zone({ x: b.arena.x, y: b.arena.floor - 116, w: 960, h: 116, warn: 60, life: 50, kind: 'beam' }); }
       if (since(b) > 124) go(b, 'core');
     } else if (b.st === 'tentacles') {
       b.frame = 3;

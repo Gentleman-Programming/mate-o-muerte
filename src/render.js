@@ -28,7 +28,6 @@ const SIGNS = {
   gravity: () => ['GRAVEDAD REDUCIDA', 'SALTÁS MÁS ALTO Y CAÉS LENTO'], final: () => ['ACÁ GUARDAN', 'EL ÚLTIMO MATE'],
 };
 const SHOT_FRAME = { plasma: 0, spread: 1, laser: 2, rocket: 6, homing: 7 };
-const SHOT_BASE = { plasma: 1, spread: 1, laser: 1, rocket: 1, homing: 1 };
 const BOLT = { orb: [8, '#ff3cc8'], dart: [8, '#ff3cc8'], spark: [8, '#7a9cff'], ghost: [8, '#7dffb0'], bomb: [9, '#ff9d3b'], grenade: [9, '#ff9d3b'], rock: [10, null], boulder: [10, null], acid: [11, '#8dff4a'], missile: [6, '#ff9d3b'] };
 
 const glows = new Map();
@@ -450,7 +449,7 @@ export class Renderer {
     if (e.hidden || !this.sees(e.x - 100, 200)) return;
     const { ctx } = this;
     if (e.window) { ctx.save(); ctx.beginPath(); ctx.rect(e.x - 90, e.y - 130, 180, 130); ctx.clip(); }
-    if (e.aimLine != null && e.aimLine !== undefined) {
+    if (e.aimLine != null) {
       ctx.strokeStyle = 'rgba(255,60,120,0.55)';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(e.x, e.y - 48); ctx.lineTo(e.x + Math.cos(e.aimLine) * 460, e.y - 48 + Math.sin(e.aimLine) * 460); ctx.stroke();
@@ -466,7 +465,7 @@ export class Renderer {
     let x = b.x, y = b.y;
     const intro = w.phase === 'intro';
     if (intro && b.id.startsWith('b10') && b.id !== 'b10a') ctx.globalAlpha = Math.min(1, w.phaseT / 140);
-    else if (intro) x += Math.max(0, 1 - w.phaseT / 100) * 420;
+    else if (intro) x += Math.max(0, 1 - w.phaseT / 60) * 420;
     else ctx.globalAlpha = b.alpha ?? 1;
     if (w.phase === 'dying' && w.phaseT > 110) ctx.globalAlpha = b.next && w.phaseT % 4 < 2 ? 0.3 : 1;
     if (w.phase === 'dying') x += (Math.random() - 0.5) * 8;
@@ -534,7 +533,7 @@ export class Renderer {
     if (s.kind !== 'flame') ctx.globalCompositeOperation = 'source-over';
     if (s.bola) { this.saw(s.x, s.y, 12); return; }
     if (s.kind === 'flame') drawFrame(ctx, 'ui_shots', s.t < 7 ? 3 : s.t < 15 ? 4 : 5, s.x, s.y, { rot: angle, scale: 1 });
-    else drawFrame(ctx, 'ui_shots', SHOT_FRAME[s.kind], s.x, s.y, { rot: s.kind === 'homing' ? this.t / 5 : angle, scale: SHOT_BASE[s.kind] });
+    else drawFrame(ctx, 'ui_shots', SHOT_FRAME[s.kind], s.x, s.y, { rot: s.kind === 'homing' ? this.t / 5 : angle });
     ctx.globalCompositeOperation = 'source-over';
   }
 

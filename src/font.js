@@ -14,6 +14,8 @@ const MARKS = { Ñ: [[1, -2], [2, -3], [3, -2], [4, -3]], Ü: [[1, -2], [3, -2]]
 const TOP = 3;
 export const CHAR_W = 6;
 
+// Full dark contour plus a drop to the lower right.
+const OUTLINE = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]];
 const cache = new Map();
 
 function glyph(ch, color) {
@@ -45,7 +47,7 @@ export function drawText(ctx, s, x, y, { scale = 2, color = '#fff', align = 0, s
     if (ch !== ' ') {
       if (shadow) {
         const d = glyph(ch, shadow);
-        for (const [ox, oy] of [[1, 1], [0, 1], [1, 0], [-0.5, 0], [0, -0.5]]) ctx.drawImage(d, cx + ox * scale, cy + (oy - TOP) * scale, 5 * scale, 10 * scale);
+        for (const [ox, oy] of OUTLINE) ctx.drawImage(d, cx + ox * scale, cy + (oy - TOP) * scale, 5 * scale, 10 * scale);
       }
       ctx.drawImage(glyph(ch, color), cx, cy - TOP * scale, 5 * scale, 10 * scale);
     }

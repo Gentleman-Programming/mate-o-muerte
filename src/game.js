@@ -1,7 +1,7 @@
 import { HEROES, METER_MAX, World } from './sim/world.js';
 import { VIEW, WEAPONS } from './sim/data.js';
 import { LEVEL_COUNT, SECRET_LEVEL, levelInfo } from './sim/levels.js';
-import { drawFrame, forget, image, loadAtlas, need } from './assets.js';
+import { drawFit, drawFrame, forget, image, loadAtlas, need } from './assets.js';
 import { Renderer } from './render.js';
 import { drawText, textWidth, wrapText } from './font.js';
 import { controlNames, initInput, input, pollPads, readPlayer, takePresses } from './input.js';
@@ -60,6 +60,24 @@ function cover(id, dy = 0, dim = 0) {
   const img = image(id);
   if (img) ctx.drawImage(img, 0, -50 + dy);
   if (dim) { ctx.fillStyle = `rgba(6,3,20,${dim})`; ctx.fillRect(0, 0, VIEW.w, VIEW.h); }
+}
+
+const HEART = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];
+function heart(x, y, color) {
+  for (const [ox, oy, c] of [[0, 2, '#0b0714'], [2, 0, '#0b0714'], [1, 1, color]]) {
+    ctx.fillStyle = c;
+    HEART.forEach((row, r) => [...row].forEach((on, i) => { if (on === '1') ctx.fillRect(x + ox + i * 2, y + oy + r * 2, 2, 2); }));
+  }
+}
+
+/** A whole 3:2 picture in a golden frame. */
+function framed(id, y, h) {
+  const img = image(id), w = h * 1.5;
+  if (!img) return;
+  ctx.fillStyle = GOLD; ctx.fillRect(CX - w / 2 - 3, y - 3, w + 6, h + 6);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, CX - w / 2, y, w, h);
+  ctx.imageSmoothingEnabled = false;
 }
 
 /** A vertical menu shared by every screen; also works with mouse and touch. */
@@ -122,7 +140,7 @@ class Title {
     const logo = image('ui_logo');
     if (logo) ctx.drawImage(logo, 220 - logo.width / 2, 18 + Math.round(Math.sin(clock / 40) * 4));
     this.menu.draw();
-    text('© 2126 GENTLEMAN PROGRAMMING'.replace('© ', ''), VIEW.w - 14, VIEW.h - 18, { align: 1, scale: 1, color: '#cfc6f2' });
+    text('2126 GENTLEMAN PROGRAMMING', VIEW.w - 14, VIEW.h - 18, { align: 1, scale: 1, color: '#cfc6f2' });
     if (this.rain) {
       for (let i = 0; i < 26; i++) drawFrame(ctx, 'ui_pickups', 8, (i * 137) % VIEW.w, ((420 - this.rain) * (4 + (i % 4)) + i * 60) % 700 - 60, { rot: clock / 20 + i });
       drawFrame(ctx, 'hero_mateo_b', 10, 690, Math.min(500, (420 - this.rain) * 14), { scale: 2.4 });
@@ -169,11 +187,8 @@ class Select {
     this.list.forEach((h, i) => {
       const x = 26 + i * 184, on = i === this.i, locked = this.locked(h);
       panel(x, 74, 172, 214, on ? HEROES[h].color : '#3a3160');
-      ctx.save();
-      ctx.beginPath(); ctx.rect(x + 4, 78, 164, 206); ctx.clip();
       if (on && !locked) { ctx.fillStyle = HEROES[h].color; ctx.globalAlpha = 0.18; ctx.fillRect(x + 4, 78, 164, 206); ctx.globalAlpha = 1; }
-      drawFrame(ctx, 'ui_portraits', locked ? LOCKED_PORTRAIT : PORTRAIT[h], x + 86, 182 + (on ? Math.sin(clock / 14) * 3 : 0));
-      ctx.restore();
+      drawFit(ctx, 'ui_portraits', locked ? LOCKED_PORTRAIT : PORTRAIT[h], x + 6, 82, 160, 176);
       ctx.fillStyle = 'rgba(8,4,24,0.8)'; ctx.fillRect(x + 4, 258, 164, 27);
       text(locked ? '???' : HEROES[h].name, x + 86, 265, { align: 0.5, color: on ? '#fff' : DIM });
       const at = this.picked.indexOf(h);
@@ -234,11 +249,16 @@ class Slides {
     const [pic, words] = this.slides[this.n];
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
     const img = image(pic);
-    if (img) { const z = 1.06 + this.t * 0.00012; ctx.drawImage(img, CX - (960 * z) / 2, 220 - 320 * z, 960 * z, 640 * z); }
-    ctx.fillStyle = 'rgba(6,3,18,0.9)'; ctx.fillRect(0, 420, VIEW.w, 120);
+    if (img) {
+      // The whole picture is always visible, over an enlarged and dimmed copy of itself.
+      const z = 1.15 + Math.sin(this.t / 200) * 0.05;
+      ctx.drawImage(img, CX - 480 * z, 210 - 320 * z, 960 * z, 640 * z);
+      ctx.fillStyle = 'rgba(6,3,18,0.78)'; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+      framed(pic, 12, 424);
+    }
     const shown = words.slice(0, Math.floor(this.t / 1.5));
     let left = shown.length;
-    wrapText(words, 66).forEach((l, i) => { text(l.slice(0, Math.max(0, left)), 70, 442 + i * 26); left -= l.length + 1; });
+    wrapText(words, 66).forEach((l, i) => { text(l.slice(0, Math.max(0, left)), 84, 452 + i * 24); left -= l.length + 1; });
     text('ENTER: SEGUIR   ESC: SALTAR', VIEW.w - 16, 522, { align: 1, scale: 1, color: DIM });
     tapAnywhere(() => this.next());
   }
@@ -270,16 +290,16 @@ class Card {
     ctx.fillStyle = '#080412'; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
     const bg = image(`${info.id}_far`);
     if (bg) { ctx.globalAlpha = 0.55; ctx.drawImage(bg, -40 - this.t * 0.2, -120); ctx.globalAlpha = 1; }
-    ctx.fillStyle = 'rgba(6,3,18,0.72)'; ctx.fillRect(0, 130, VIEW.w, 130);
+    ctx.fillStyle = 'rgba(6,3,18,0.72)'; ctx.fillRect(0, 74, VIEW.w, 130);
     const slide = Math.max(0, 1 - this.t / 18) * 500;
-    text(run.level === SECRET_LEVEL ? 'NIVEL SECRETO' : `NIVEL ${levelNumber(run.level)}`, CX - slide, 150, { align: 0.5, scale: 3, color: GOLD });
-    text(info.name, CX + slide, 188, { align: 0.5, scale: 4 });
-    center(info.hint, 234, { color: GREEN });
-    panel(120, 330, 720, 130, HEROES[this.speaker].color);
-    ctx.save(); ctx.beginPath(); ctx.rect(124, 334, 130, 122); ctx.clip(); drawFrame(ctx, 'ui_portraits', PORTRAIT[this.speaker], 190, 412); ctx.restore();
-    text(HEROES[this.speaker].name, 274, 350, { color: HEROES[this.speaker].color });
-    wrapText(this.quip, 44).forEach((l, i) => text(l, 274, 380 + i * 24));
-    center(this.failed ? 'NO SE PUDO CARGAR EL NIVEL. ENTER: REINTENTAR' : this.loaded ? 'ENTER' : 'CEBANDO...', 496, { color: DIM });
+    text(run.level === SECRET_LEVEL ? 'NIVEL SECRETO' : `NIVEL ${levelNumber(run.level)}`, CX - slide, 94, { align: 0.5, scale: 3, color: GOLD });
+    text(info.name, CX + slide, 132, { align: 0.5, scale: 4 });
+    center(info.hint, 178, { color: GREEN });
+    panel(100, 262, 760, 214, HEROES[this.speaker].color);
+    drawFit(ctx, 'ui_portraits', PORTRAIT[this.speaker], 112, 270, 210, 203);
+    text(HEROES[this.speaker].name, 350, 306, { scale: 3, color: HEROES[this.speaker].color });
+    wrapText(this.quip, 38).forEach((l, i) => text(l, 350, 350 + i * 26));
+    center(this.failed ? 'NO SE PUDO CARGAR EL NIVEL. ENTER: REINTENTAR' : this.loaded ? 'ENTER' : 'CEBANDO...', 502, { color: DIM });
     tapAnywhere(() => (this.failed ? show(new Card()) : this.start()));
   }
 }
@@ -344,19 +364,21 @@ class Play {
   drawBanner(b) {
     const k = Math.min(1, b.t / 10, (b.life - b.t) / 10);
     if (b.boss) {
-      ctx.fillStyle = `rgba(80,0,20,${0.75 * k})`; ctx.fillRect(0, 196, VIEW.w, 96);
+      ctx.fillStyle = `rgba(80,0,20,${0.75 * k})`; ctx.fillRect(0, 454, VIEW.w, 78);
       ctx.fillStyle = `rgba(255,70,90,${k})`;
-      for (let x = -((clock * 3) % 48); x < VIEW.w; x += 48) { ctx.fillRect(x, 196, 26, 5); ctx.fillRect(x, 287, 26, 5); }
-      if (clock % 24 < 16) center('¡PELIGRO!', 214, { color: GOLD });
-      center(b.text, 242, { scale: 4 });
+      for (let x = -((clock * 3) % 48); x < VIEW.w; x += 48) { ctx.fillRect(x, 454, 26, 4); ctx.fillRect(x, 528, 26, 4); }
+      if (clock % 24 < 16) center('¡PELIGRO!', 466, { color: GOLD });
+      center(b.text, 492, { scale: 4 });
     } else if (clock % 20 < 14) center(b.text, 130, { scale: 3, color: b.color });
   }
   hud() {
     const w = this.world;
     w.players.forEach((p, i) => this.hudPlayer(p, i));
     const coop = w.players.length > 1;
-    center(`NIVEL ${levelNumber(run.level)}`, coop ? 12 : 12, { color: GOLD });
-    center(levelInfo[run.level].name, 32, { scale: 1, color: '#cfc6f2' });
+    ctx.fillStyle = 'rgba(10,6,26,0.7)'; ctx.fillRect(CX - 96, 6, 192, 38);
+    if (!coop) ctx.fillRect(VIEW.w - 204, 6, 146, 34);
+    center(`NIVEL ${levelNumber(run.level)}`, 12, { color: GOLD });
+    center(levelInfo[run.level].name, 32, { scale: 1 });
     if (!coop) { text(String(w.players[0].score).padStart(7, '0'), VIEW.w - 66, 14, { align: 1, scale: 3 }); }
     if (w.combo >= 3) {
       const x = VIEW.w - 66;
@@ -379,8 +401,9 @@ class Play {
     ctx.fillStyle = 'rgba(10,6,26,0.7)'; ctx.fillRect(x, 10, 62, 62);
     ctx.save(); ctx.beginPath(); ctx.rect(x + 2, 12, 58, 58); ctx.clip(); drawFrame(ctx, 'ui_portraits', PORTRAIT[p.hero], x + 31, 52, { scale: 0.42 }); ctx.restore();
     ctx.fillStyle = d.color; ctx.fillRect(x, 70, 62, 3);
+    ctx.fillStyle = 'rgba(10,6,26,0.7)'; ctx.fillRect(x + 64, 10, 138, 40);
     text(`X${p.lives}`, x + 70, 14, { scale: 2, color: '#fff' });
-    for (let h = 0; h < d.hp; h++) { ctx.fillStyle = '#0b0714'; ctx.fillRect(x + 108 + h * 19, 12, 17, 17); ctx.fillStyle = h < p.hp ? (p.hp === 1 && clock % 20 < 10 ? '#fff' : '#ff4a6a') : '#3a3160'; ctx.fillRect(x + 110 + h * 19, 14, 13, 13); }
+    for (let h = 0; h < d.hp; h++) heart(x + 108 + h * 19, 12, h < p.hp ? (p.hp === 1 && clock % 20 < 10 ? '#fff' : '#ff4a6a') : '#3a3160');
     const full = p.meter >= METER_MAX;
     ctx.fillStyle = '#0b0714'; ctx.fillRect(x + 70, 36, 128, 11);
     ctx.fillStyle = full ? (clock % 12 < 6 ? '#fff' : d.color) : d.color; ctx.fillRect(x + 72, 38, (124 * p.meter) / METER_MAX, 7);
@@ -468,6 +491,7 @@ class GameOver {
   update(p) { this.t++; if (this.t < 40) return; if (this.entry) this.entry.update(p); else this.menu.update(p); }
   draw() {
     cover('gameover', 0, 0.35);
+    panel(130, 36, 700, 206, '#ff5a6a');
     center('SE LAVÓ EL MATE', 60, { scale: 6, color: '#ff5a6a' });
     center('GAME OVER', 122, { scale: 3 });
     const w = this.play.world, k = Math.min(1, w.cam.x / Math.max(1, w.level.width - VIEW.w));
@@ -517,13 +541,19 @@ class Victory {
   }
   update(p) { if (this.entry) this.entry.update(p); else if (p.has('ok') || p.has('back')) show(new Title()); }
   draw() {
-    cover('ending', Math.sin(clock / 80) * 6, 0.25);
-    center('¡GANASTE EL MATE!', 44, { scale: 6, color: GREEN });
-    center('GRACIAS POR JUGAR. AHORA TE TOCA CEBAR.', 108);
-    center(`PUNTAJE FINAL ${this.score}`, 148, { scale: 3, color: GOLD });
-    if (!run.continued) center('BONUS DE 50000 POR LLEGAR SIN REVANCHAS', 186, { color: PINK });
-    run.heroes.forEach((h, i) => drawFrame(ctx, `hero_${h}_b`, 10, 160 + i * 640, 500, { scale: 2, flip: i > 0 }));
-    if (this.entry) this.entry.draw(240); else { center('ENTER: VOLVER AL MENÚ', 500); tapAnywhere(() => show(new Title())); }
+    cover('ending', 0, 0.72);
+    panel(130, 22, 700, this.entry ? 196 : 146, GREEN);
+    center('¡GANASTE EL MATE!', 42, { scale: 5, color: GREEN });
+    center(`PUNTAJE FINAL ${this.score}`, 92, { scale: 3, color: GOLD });
+    center(run.continued ? 'GRACIAS POR JUGAR. AHORA TE TOCA CEBAR.' : 'INCLUYE 50000 POR LLEGAR SIN REVANCHAS', 130);
+    if (this.entry) {
+      center('GRACIAS POR JUGAR. AHORA TE TOCA CEBAR.', 170, { color: '#cfc6f2' });
+      this.entry.draw(250);
+      return;
+    }
+    framed('ending', 186, 316);
+    center('ENTER: VOLVER AL MENÚ', 514);
+    tapAnywhere(() => show(new Title()));
   }
 }
 

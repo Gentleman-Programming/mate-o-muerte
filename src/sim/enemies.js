@@ -1,5 +1,5 @@
 import { ENEMIES } from './data.js';
-import { approach, floorBelow, moveBody, solidAt } from './physics.js';
+import { approach, floorBelow, moveBody } from './physics.js';
 
 // Frame numbers are cells of each enemy sheet, in the order the art manifest asks for them.
 const HURT = 6;
@@ -299,5 +299,3 @@ export function enemyArmor(e, shot) {
   if (e.guard && !shot.pierce && !shot.splash && Math.sign(shot.vx) === -e.face && Math.abs(shot.vx) > Math.abs(shot.vy) * 0.8) return 0;
   return shot.dmg;
 }
-
-export function inWall(w, e) { return solidAt(w.solids, e.x, e.y - e.h / 2); }

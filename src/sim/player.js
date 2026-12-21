@@ -33,7 +33,7 @@ export function aimFrom(p, inp) {
   const ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
   const iy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
   if (!p.ground) return ix || iy ? { x: ix, y: iy } : { x: p.face, y: 0 };
-  if (iy < 0) return { x: ix || (inp.lock ? 0 : 0), y: -1 };
+  if (iy < 0) return { x: ix, y: -1 };
   if (iy > 0 && (ix || inp.lock)) return { x: ix || p.face, y: 1 };
   return { x: p.face, y: 0 };
 }
@@ -128,8 +128,7 @@ function shoot(w, p, hero) {
     pierce: def.pierce, splash: def.splash, home: def.home, r: slot.kind === 'flame' ? 12 : slot.kind === 'laser' ? 8 : 6, owner: p, hit: new Set(), t: 0, ...extra,
   });
   if (slot.kind === 'spread') {
-    const n = 3 + slot.level * 2 - 2 * (slot.level === 1 ? 0 : 1) + (slot.level === 1 ? 0 : 0);
-    const count = Math.min(n, 7);
+    const count = 4 + slot.level;
     for (let i = 0; i < count; i++) fire(angle + (i - (count - 1) / 2) * 0.16);
   } else if (slot.kind === 'flame') fire(angle + (w.rng() - 0.5) * 0.22, { spin: w.rng() * 6 });
   else if (slot.kind === 'homing' && slot.level > 1) { fire(angle - 0.18); fire(angle + 0.18, { dmg: def.dmg * power * 0.6 }); }
