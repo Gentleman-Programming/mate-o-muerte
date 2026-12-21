@@ -41,3 +41,4 @@ Stack: vanilla ES modules + Canvas 2D + WebAudio, no build step, no runtime depe
 - L9 2026-12-21 User, about the victory screen: "aca no se ve bien la letra con el fondo". Fix: solid panels behind victory/game over text, full font outline, HUD plates.
 - L10 Evidence: `npm test` 83/83; the browser starts all 11 levels and their boss intros with no runtime errors; the bot finishes 11/11 levels on 6 seeds; offline audio render peaks at 0.94. Gamepad and touch were checked with simulated events only, not on real hardware; difficulty was measured with a bot, not with people.
 - L11 Slices: every commit is past the ~400-line slice (new game from scratch); the delivery shape is chosen when publishing.
+- L12 2026-12-21 User: "lo unico para corregirte, el gaucho en sus assets no tiene bigote jaja". Cause: the Facon prompt never named the moustache, so only the portrait and the pictures had it. Fix: prompt corrected and `hero_facon_a`, `_b` and `_spin` generated again.
