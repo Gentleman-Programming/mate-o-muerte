@@ -2,3 +2,4 @@ art/raw/
 node_modules/
 .DS_Store
 .atl/
+vendor/controller-plus/

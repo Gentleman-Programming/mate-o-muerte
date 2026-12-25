@@ -34,6 +34,8 @@ Hecho para la **Gentleman Game Jam: 10 niveles, 3 vidas**. Código, arte, músic
 
 **De a dos:** P1 usa WASD + F (tiro), G (salto), H (especial), R (arma). P2 usa flechas + K, L, O, I, o un joystick.
 
+**Con el celular:** P2 también puede escanear un QR y jugar desde su teléfono. Es opcional y se instala con un comando: [cómo funciona](docs/celular.md).
+
 Tres cosas que conviene saber:
 
 1. **El salto es un ataque.** Mientras girás en el aire disparás en las ocho direcciones y sos un blanco más chico.
@@ -72,7 +74,7 @@ Necesitás Node.js 20.11 o más nuevo. No hay dependencias ni build.
 git clone https://github.com/Gentleman-Programming/mate-o-muerte.git
 cd mate-o-muerte
 npm start     # http://localhost:8080
-npm test      # 83 pruebas, incluido un bot que termina los 11 niveles
+npm test      # 100 pruebas, incluido un bot que termina los 11 niveles
 ```
 
 Es un sitio estático con rutas relativas: para publicarlo alcanza con subir la carpeta.
@@ -90,6 +92,7 @@ Es un sitio estático con rutas relativas: para publicarlo alcanza con subir la 
 | Documento | Para qué |
 |---|---|
 | [Guía del juego](docs/guia-del-juego.md) | Armas, enemigos, jefes, secretos y logros |
+| [El celular como joystick](docs/celular.md) | Instalarlo, quién juega con quién, qué se conecta y cómo apagarlo |
 | [Arquitectura](docs/arquitectura.md) | Cómo está armado el código y por qué |
 | [Arte](docs/arte.md) | Del prompt al sprite: cómo se generó cada imagen |
 | [Audio](docs/audio.md) | Cómo se escribe una canción con texto |
