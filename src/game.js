@@ -3,8 +3,9 @@ import { VIEW, WEAPONS } from './sim/data.js';
 import { LEVEL_COUNT, SECRET_LEVEL, levelInfo } from './sim/levels.js';
 import { drawFit, drawFrame, forget, image, loadAtlas, need } from './assets.js';
 import { Renderer } from './render.js';
-import { drawText, textWidth, wrapText } from './font.js';
+import { drawText, printable, textWidth, wrapText } from './font.js';
 import { controlNames, initInput, input, pollPads, readPlayer, takePresses } from './input.js';
+import { called, closePhones, findPhones, openPhones, phoneFirst, phones, pollPhones, release, seated, waiting } from './phones.js';
 import { ACHIEVEMENTS, GOLD_NEEDED, addScore, earn, qualifies, save, secretOpen, store } from './save.js';
 import { audio } from './audio.js';
 
@@ -49,6 +50,9 @@ const show = s => { screen = s; fade = 14; hits = []; s.enter?.(); };
 const text = (s, x, y, o) => drawText(ctx, s, x, y, o);
 const center = (s, y, o) => text(s, CX, y, { align: 0.5, ...o });
 const award = id => { const a = earn(id); if (a) { toasts.push({ title: a[0], t: 0 }); audio.sfx('achievement'); } };
+/** The name typed on a phone, short enough for the HUD. */
+const nameOf = p => printable(called(p.name)).slice(0, 12) || called();
+const dots = () => '.'.repeat(1 + (Math.floor(clock / 20) % 3)).padEnd(3);
 
 function panel(x, y, w, h, border = '#5b4d92') {
   ctx.fillStyle = 'rgba(12,8,30,0.86)';
@@ -104,7 +108,9 @@ const tapAnywhere = fn => hits.push({ x: 0, y: 0, w: VIEW.w, h: VIEW.h, tap: fn 
 
 // --- Title ---------------------------------------------------------------
 class Title {
+  phone = { ok: 'ELEGIR' };
   enter() {
+    const at = this.menu?.items[this.menu.i].label; // entered again when phones turn up late
     audio.play('title');
     input.coop = false;
     run = null;
@@ -112,12 +118,14 @@ class Title {
     this.menu = new Menu([
       { label: 'JUGAR', go: () => show(new Select(1)) },
       { label: 'DOS JUGADORES', go: () => show(new Select(2)) },
+      ...(phones.available ? [{ label: 'CELULAR COMO JOYSTICK', go: () => show(new PhoneLobby()) }] : []),
       ...(save.reached > 0 ? [{ label: 'ELEGIR NIVEL', go: () => show(new Levels()) }] : []),
       { label: 'CONTROLES', go: () => show(new Controls(() => show(new Title()))) },
       { label: 'RANKING', go: () => show(new Ranking()) },
       { label: 'LOGROS', go: () => show(new Achievements()) },
       { label: 'SONIDO', go: () => show(new Sound(() => show(new Title()))) },
-    ], 220, 330, { gap: 27 });
+    ], 220, 330, { gap: phones.available ? 25 : 27 });
+    this.menu.i = Math.max(0, this.menu.items.findIndex(it => it.label === at));
   }
   update(p) {
     if (input.konami) {
@@ -153,15 +161,23 @@ class Title {
 
 // --- Hero select ----------------------------------------------------------
 class Select {
-  constructor(players, level = 0) { this.players = players; this.level = level; }
-  enter() {
-    audio.play('select');
-    input.coop = this.players > 1;
+  constructor(players, level = 0) {
+    this.players = players;
+    this.level = level;
     this.list = Object.keys(HEROES);
-    this.turn = 0;
     this.picked = [];
     this.i = 0;
     this.t = 0;
+  }
+  enter() {
+    audio.play('select');
+    input.coop = this.players > 1;
+    if (this.players === 1 && phones.by === 1) phoneFirst(); // whoever starts alone from a phone, plays
+  }
+  /** Each phone picks its own hero, and only its own. */
+  phone(seat) {
+    if (this.players > 1 && seat !== this.picked.length) return { wait: `AHORA ELIGE P${this.picked.length + 1}` };
+    return seat ? { ok: 'ELEGIR' } : { ok: 'ELEGIR', back: 'VOLVER' };
   }
   locked(h) { return HEROES[h].secret && !save.mateo; }
   update(p) {
@@ -169,8 +185,11 @@ class Select {
     const n = this.list.length;
     if (p.has('left') || p.has('right')) { this.i = (this.i + (p.has('right') ? 1 : -1) + n) % n; this.t = 0; audio.sfx('select'); }
     if (p.has('back')) { audio.sfx('back'); if (this.picked.length) { this.picked.pop(); } else show(new Title()); return; }
+    if (this.offersPhone() && (p.has('key:c') || p.has('key:C'))) { this.addPhone(); return; }
     if (p.has('ok')) this.confirm();
   }
+  offersPhone() { return this.players > 1 && phones.available; }
+  addPhone() { audio.sfx('confirm'); show(new PhoneLobby(() => show(this))); }
   confirm() {
     const h = this.list[this.i];
     if (this.locked(h)) { audio.sfx('clank'); return; }
@@ -178,11 +197,13 @@ class Select {
     this.picked.push(h);
     if (this.picked.length < this.players) { this.i = (this.i + 1) % this.list.length; return; }
     run = { heroes: this.picked, carry: null, level: this.level, from: this.level, continued: false };
+    input.padFirst = !!seated(1);
     if (this.level === 0 && !save.seenStory) show(new Story()); else show(new Card());
   }
   draw() {
     cover('story_4', 0, 0.78);
-    const who = this.players > 1 ? `JUGADOR ${this.picked.length + 1}: ELEGÍ TU PERSONAJE` : 'ELEGÍ TU PERSONAJE';
+    const turn = this.picked.length, phone = seated(turn);
+    const who = this.players > 1 ? `${phone ? `P${turn + 1} ${nameOf(phone)}` : `JUGADOR ${turn + 1}`}: ELEGÍ TU PERSONAJE` : 'ELEGÍ TU PERSONAJE';
     center(who, 26, { scale: 3, color: GOLD });
     this.list.forEach((h, i) => {
       const x = 26 + i * 184, on = i === this.i, locked = this.locked(h);
@@ -210,6 +231,11 @@ class Select {
       wrapText(d.specialText, 26).forEach((l, i) => text(l, 610, 436 + i * 20, { color: '#cfc6f2' }));
     }
     text('← → ELEGIR   ENTER CONFIRMAR   ESC VOLVER', CX, 512, { align: 0.5, scale: 1, color: DIM });
+    if (this.offersPhone()) {
+      const p2 = seated(1);
+      text(!p2 ? 'C: SUMAR UN CELULAR' : p2.connected ? `P2: ${nameOf(p2)}` : 'P2: SIN SEÑAL', 934, 508, { align: 1, color: p2 && !p2.connected ? GOLD : PINK });
+      hits.push({ x: 660, y: 500, w: 300, h: 40, tap: () => this.addPhone() });
+    }
   }
   bar(label, k, y) {
     text(label, 300, y);
@@ -230,6 +256,7 @@ class Select {
 
 // --- Story and ending -----------------------------------------------------
 class Slides {
+  phone = { ok: 'SEGUIR', back: 'SALTAR' };
   constructor(slides, done, song) { Object.assign(this, { slides, done, song }); }
   enter() { if (this.song) audio.play(this.song); this.n = 0; this.t = 0; this.ready = need(this.slides.map(s => s[0])); }
   next() {
@@ -269,6 +296,7 @@ class Story extends Slides {
 
 // --- Level card -------------------------------------------------------------
 class Card {
+  phone = { ok: 'DALE' };
   enter() {
     this.t = 0;
     this.loaded = false;
@@ -311,6 +339,7 @@ class Play {
     this.banner = null;
     this.t = 0;
   }
+  phone(seat) { return { hero: run.heroes[seat] }; }
   enter() { rootEl.classList.add('playing'); audio.play(levelInfo[run.level].song); }
   update(p) {
     const w = this.world;
@@ -417,11 +446,14 @@ class Play {
     const slot = p.slots[p.slot];
     if (slot) text(WEAPONS[slot.kind].name, x + 206, 63, { scale: 1, color: WEAPONS[slot.kind].color });
     if (coop) text(String(p.score).padStart(7, '0'), x, 82, { color: '#fff' });
+    const phone = seated(i);
+    if (phone) text(phone.connected ? nameOf(phone) : 'SIN SEÑAL', x + (coop ? 92 : 0), coop ? 86 : 82, { scale: 1, color: phone.connected ? '#cfc6f2' : GOLD });
     ctx.globalAlpha = 1;
   }
 }
 
 class Tally {
+  phone = { ok: 'SEGUIR' };
   constructor(play) { this.play = play; }
   enter() { rootEl.classList.remove('playing'); this.t = 0; }
   next() {
@@ -449,7 +481,9 @@ class Tally {
 }
 
 class Pause {
-  constructor(play) { this.play = play; }
+  phone = { ok: 'ELEGIR', back: 'SEGUIR' };
+  /** `guard`: ticks that ignore every button, for a pause nobody at the keyboard expected. */
+  constructor(play, guard = 0) { this.play = play; this.guard = guard; }
   enter() {
     rootEl.classList.remove('playing');
     audio.duck(true);
@@ -459,16 +493,20 @@ class Pause {
       { label: 'REINICIAR NIVEL', go: leave(() => show(new Play())) },
       { label: 'CONTROLES', go: () => show(new Controls(() => show(new Pause(this.play)))) },
       { label: 'SONIDO', go: () => show(new Sound(() => show(new Pause(this.play)))) },
+      ...(phones.available ? [{ label: 'CELULARES', go: () => show(new PhoneLobby(() => show(new Pause(this.play)))) }] : []),
       { label: 'SALIR AL MENÚ', go: leave(() => show(new Title())) },
-    ], CX, 222, { back: leave(() => show(this.play)) });
+    ], CX, 222, { gap: phones.available ? 29 : 32, back: leave(() => show(this.play)) });
   }
-  update(p) { if (p.has('key:p') || p.has('key:P')) { audio.duck(false); show(this.play); return; } this.menu.update(p); }
+  update(p) { if (this.guard) { this.guard--; return; } if (p.has('key:p') || p.has('key:P')) { audio.duck(false); show(this.play); return; } this.menu.update(p); }
   draw() {
     this.play.draw();
     ctx.fillStyle = 'rgba(6,3,20,0.66)'; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
     panel(290, 130, 380, 280);
     center('PAUSA MATERA', 158, { scale: 3, color: GREEN });
     this.menu.draw();
+    const lines = phoneLines();
+    if (lines.length) panel(CX - 290, 426, 580, 20 + lines.length * 24, '#3a3160');
+    lines.forEach(([words, color], i) => center(words, 439 + i * 24, { color }));
   }
 }
 
@@ -488,6 +526,7 @@ class GameOver {
     ], CX, 364);
     if (qualifies(this.score)) this.entry = new NameEntry(this.score, () => { this.entry = null; });
   }
+  phone() { return this.entry?.phone ?? { ok: 'ELEGIR' }; }
   update(p) { this.t++; if (this.t < 40) return; if (this.entry) this.entry.update(p); else this.menu.update(p); }
   draw() {
     cover('gameover', 0, 0.35);
@@ -503,6 +542,7 @@ class GameOver {
 
 /** Arcade initials: works with a stick, keys, mouse or touch. */
 class NameEntry {
+  phone = { ok: 'ACEPTAR', back: 'ATRÁS' };
   constructor(score, done) { this.score = score; this.done = done; this.letters = [...(save.lastName ?? 'AAA')]; this.i = 0; }
   update(p) {
     const abc = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789';
@@ -539,6 +579,7 @@ class Victory {
     this.score = run.carry.reduce((n, c) => n + c.score, 0) + (run.continued ? 0 : 50000);
     this.entry = qualifies(this.score) ? new NameEntry(this.score, () => show(new Ranking())) : null;
   }
+  phone() { return this.entry?.phone ?? { ok: 'SEGUIR' }; }
   update(p) { if (this.entry) this.entry.update(p); else if (p.has('ok') || p.has('back')) show(new Title()); }
   draw() {
     cover('ending', 0, 0.72);
@@ -559,6 +600,7 @@ class Victory {
 
 // --- Info screens ----------------------------------------------------------
 class Info {
+  phone = { ok: 'VOLVER' };
   constructor(back = () => show(new Title())) { this.back = back; }
   update(p) { if (p.has('ok') || p.has('back')) { audio.sfx('back'); this.back(); } }
   frame(title) { cover('story_4', 0, 0.82); center(title, 26, { scale: 4, color: GOLD }); center('ENTER: VOLVER', 512, { color: DIM }); tapAnywhere(() => this.back()); }
@@ -592,12 +634,12 @@ class Achievements extends Info {
 class Controls extends Info {
   draw() {
     this.frame('INSTRUCCIONES');
-    const rows = [['MOVERSE', 'WASD / FLECHAS', 'STICK'], ['DISPARAR', 'X / J', 'X / RT'], ['SALTAR', 'Z / K / ESPACIO', 'A'], ['ESPECIAL', 'C / L', 'Y'], ['CAMBIAR ARMA', 'V / I', 'B / LB'], ['APUNTAR QUIETO', 'SHIFT / U', 'RB'], ['PAUSA / SILENCIO', 'ESC, P / M', 'START']];
-    text('TECLADO', 320, 84, { color: GREEN }); text('JOYSTICK', 560, 84, { color: GREEN });
-    rows.forEach(([a, b, c], i) => { text(a, 60, 112 + i * 26, { color: '#cfc6f2' }); text(b, 320, 112 + i * 26); text(c, 560, 112 + i * 26); });
+    const rows = [['MOVERSE', 'WASD / FLECHAS', 'STICK', 'STICK'], ['DISPARAR', 'X / J', 'X / RT', 'FUEGO / R'], ['SALTAR', 'Z / K / ESPACIO', 'A', 'SALTO'], ['ESPECIAL', 'C / L', 'Y', 'ESPECIAL'], ['CAMBIAR ARMA', 'V / I', 'B / LB', 'ARMA'], ['APUNTAR QUIETO', 'SHIFT / U', 'RB', 'FIJAR (L)'], ['PAUSA / SILENCIO', 'ESC, P / M', 'START', 'START']];
+    text('TECLADO', 320, 84, { color: GREEN }); text('JOYSTICK', 560, 84, { color: GREEN }); if (phones.available) text('CELULAR', 674, 84, { color: GREEN });
+    rows.forEach(([a, b, c, d], i) => { text(a, 60, 112 + i * 26, { color: '#cfc6f2' }); text(b, 320, 112 + i * 26); text(c, 560, 112 + i * 26); if (phones.available) text(d, 674, 112 + i * 26); });
     panel(56, 304, 848, 66, PINK);
     text('DOS JUGADORES', 72, 316, { color: PINK });
-    text('P1: WASD  F TIRO  G SALTO  H ESP  R ARMA', 72, 340, { scale: 1 }); text('P2: FLECHAS  K TIRO  L SALTO  O ESP  I ARMA  (O JOYSTICK)', 420, 340, { scale: 1 });
+    text('P1: WASD  F TIRO  G SALTO  H ESP  R ARMA', 72, 340, { scale: 1 }); text('P2: FLECHAS  K TIRO  L SALTO  O ESP  I ARMA  (O JOYSTICK' + (phones.available ? ' O CELULAR)' : ')'), 420, 340, { scale: 1 });
     ['SALTÁ Y APUNTÁ: GIRANDO DISPARÁS EN LAS OCHO DIRECCIONES.', 'ABAJO: CUERPO A TIERRA. ABAJO + SALTO: BAJÁS DE LA PLATAFORMA.', 'JUNTÁ LA MISMA ARMA DOS VECES Y SUBE DE NIVEL.', 'CADA NIVEL ESCONDE UN MATE DE ORO DETRÁS DE UNA PARED QUE BRILLA.'].forEach((l, i) => text(l, 60, 388 + i * 28, { color: i === 0 ? GOLD : '#fff' }));
     drawFrame(ctx, 'hero_alan_spin', 0, 850, 170 - Math.abs(Math.sin(clock / 22)) * 40, { scale: 2, rot: Math.round(clock / 5) * 0.785 });
   }
@@ -626,6 +668,138 @@ class Levels {
   draw() { cover('story_4', 0, 0.82); center('ELEGIR NIVEL', 30, { scale: 4, color: GOLD }); this.menu.draw(); center('* MATE DE ORO ENCONTRADO     ESC: VOLVER', 512, { scale: 1, color: DIM }); }
 }
 
+// --- Phones -----------------------------------------------------------------
+const P1_COLOR = '#4fe3ff';
+let code = null;
+/**
+ * The join link as a picture. The SDK promises an SVG that a page can insert, and an image needs more: a namespace
+ * and a size. The size lets each square land on whole pixels, so a camera reads it at a glance.
+ */
+function codeImage(svg, size) {
+  const root = new DOMParser().parseFromString(svg, 'text/html').querySelector('svg'), img = new Image();
+  if (!root) return { svg, img, side: size };
+  const get = a => root.getAttribute(a), box = get('viewBox') ?? `0 0 ${parseFloat(get('width'))} ${parseFloat(get('height'))}`;
+  const units = Number(box.split(/[\s,]+/)[2]), whole = Math.floor(size / units) * units, side = whole > size * 0.8 ? whole : size;
+  for (const [a, v] of Object.entries({ viewBox: box, width: side, height: side })) root.setAttribute(a, v);
+  img.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(root))}`;
+  return { svg, img, side };
+}
+function drawCode(svg, x, y, size) {
+  if (code?.svg !== svg) code = codeImage(svg, size);
+  const { img, side } = code, edge = Math.floor((size - side) / 2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(x, y, size, size);
+  if (img.naturalWidth) ctx.drawImage(img, x + edge, y + edge, side, side);
+}
+
+/** What the pause says about the phones: why the game stopped, who plays and who waits. */
+function phoneLines() {
+  if (phones.state === 'ended') return [['LA SALA DE CELULARES SE CERRÓ', GOLD]];
+  if (phones.state !== 'open') return [];
+  if (!phones.online) return [[`SE CORTÓ LA CONEXIÓN. RECONECTANDO${dots()}`, GOLD]];
+  const next = waiting()[0], lines = [];
+  run.heroes.forEach((_, i) => {
+    const p = seated(i);
+    if (p) lines.push(p.connected ? [`P${i + 1} ${nameOf(p)}: CELULAR CONECTADO`, GREEN] : [`P${i + 1} ${nameOf(p)}: SIN SEÑAL. LUGAR GUARDADO.`, GOLD]);
+  });
+  if (next) lines.push([`${nameOf(next)} ESPERA UN LUGAR: CELULARES`, GOLD]);
+  return lines;
+}
+
+/** What each phone shows on the current screen: words for its buttons, its hero, or why it waits. */
+function phoneView(seat) {
+  const heroes = screen instanceof Select ? screen.players : run?.heroes.length ?? 2;
+  if (seat >= heroes) return { wait: 'ESTA PARTIDA ES DE A UNO. ENTRÁS EN LA PRÓXIMA.' };
+  const say = screen.phone;
+  return (typeof say === 'function' ? screen.phone(seat) : say) ?? { ok: 'ELEGIR', back: 'VOLVER' };
+}
+
+const PHONE_NEWS = {
+  joined: ['SE SUMÓ CON SU CELULAR', 'oneup'], back: ['VOLVIÓ LA SEÑAL', 'oneup'], left: ['SU LUGAR QUEDÓ LIBRE', 'back'],
+  lost: ['SE QUEDÓ SIN SEÑAL. LUGAR GUARDADO.', 'back'], waiting: ['QUIERE JUGAR. PAUSA, CELULARES Y DALE UN LUGAR.', 'select'],
+};
+function phoneNews({ type, seat, name }) {
+  const playing = screen instanceof Play && seat >= 0 && seat < run.heroes.length;
+  if (playing && ['pause', 'joined', 'lost'].includes(type)) { audio.sfx('pause'); show(new Pause(screen, 45)); }
+  if (type === 'pause') return;
+  const [head, sound] = PHONE_NEWS[type], title = `${seat < 0 ? '' : `P${seat + 1}: `}${nameOf({ name })}`, news = { title, head, icon: 8, t: 0 };
+  audio.sfx(sound);
+  if (screen instanceof PhoneLobby || screen instanceof Pause) return; // both already say it
+  const old = toasts.findIndex(t => t.title === title);
+  if (old < 0) toasts.push(news); else toasts[old] = { ...news, t: Math.min(14, toasts[old].t) };
+}
+
+/** Opens the room and shows how to get in. Without `back` it was opened from the title. */
+class PhoneLobby {
+  constructor(back) { this.fromTitle = !back; this.back = back ?? (() => show(new Title())); }
+  enter() { this.menu = new Menu([], CX, 400, { gap: 26, back: () => this.leave() }); openPhones(); }
+  /** Leaving while the room is still opening calls it off. */
+  leave() { if (phones.state !== 'open') closePhones(); this.back(); }
+  /** The first choice never takes a seat away from anybody. */
+  items() {
+    const { state } = phones, back = { label: this.fromTitle ? 'VOLVER' : 'SEGUIR', go: () => this.leave() };
+    if (state === 'opening') return [back];
+    if (state !== 'open') return [{ label: ['missing', 'failed'].includes(state) ? 'REINTENTAR' : 'ABRIR OTRA SALA', go: () => openPhones() }, back];
+    const taken = [0, 1].filter(seated), next = waiting()[0], play = this.fromTitle && taken.length, alone = taken.length === 1;
+    return [
+      ...(play ? [{ label: 'JUGAR DE A DOS', go: () => show(new Select(2)) }] : [back]),
+      ...(play && alone ? [{ label: 'JUGAR SOLO CON EL CELULAR', go: () => { phoneFirst(); show(new Select(1)); } }] : []),
+      ...(run?.heroes.length === 1 && alone && taken[0] ? [{ label: `PASAR A ${nameOf(seated(1))} A P1`, go: phoneFirst }] : []),
+      ...taken.map(i => ({ label: next ? `DAR P${i + 1} A ${nameOf(next)}` : `SACAR A ${nameOf(seated(i))} DE P${i + 1}`, go: () => release(i) })),
+      ...(play ? [back] : []),
+      { label: 'CERRAR LA SALA', go: () => { closePhones(); this.back(); } },
+    ];
+  }
+  update(p) {
+    // When the choices change under somebody's thumb, start again from the first one.
+    const items = this.items(), labels = items.map(i => i.label).join();
+    if (labels !== this.labels) { this.labels = labels; this.menu.i = 0; }
+    this.menu.items = items;
+    this.menu.update(p);
+  }
+  draw() {
+    cover('story_4', 0, 0.84);
+    center('TU CELULAR ES EL JOYSTICK', 26, { scale: 4, color: GOLD });
+    const open = phones.state === 'open';
+    this.menu.x = open ? 656 : CX;
+    this.menu.y = open ? 350 : 400;
+    if (open) this.drawRoom(); else this.drawNotice();
+    this.menu.draw();
+    text('LA SALA PASA POR CONTROLLER.PLUS, SIN CUENTA. SIN CELULARES, EL JUEGO NO SE CONECTA A NADA.', CX, 520, { align: 0.5, scale: 1, color: DIM });
+  }
+  drawNotice() {
+    const { state } = phones;
+    if (state === 'opening') { center(`CEBANDO LA SALA${dots()}`, 230, { scale: 3, color: GREEN }); return; }
+    const [head, ...words] = state === 'missing' ? ['FALTA INSTALAR EL SDK', 'EN LA CARPETA DEL JUEGO, CORRÉ EN MINÚSCULAS:', '> NPM RUN CELULAR', 'Y DESPUÉS ELEGÍ REINTENTAR.']
+      : state === 'failed' ? ['NO SE PUDO ABRIR LA SALA', phones.error] : ['LA SALA SE CERRÓ', 'DURAN UNAS HORAS. EN LA SALA NUEVA HAY QUE ESCANEAR OTRA VEZ.'];
+    panel(130, 150, 700, 170, '#ff5a6a');
+    center(head, 176, { scale: 3, color: '#ff8a9a' });
+    words.flatMap(w => wrapText(w, 52)).forEach((l, i) => center(l, 226 + i * 28, { color: l[0] === '>' ? GREEN : '#fff' }));
+  }
+  drawRoom() {
+    ctx.globalAlpha = phones.online ? 1 : 0.25; drawCode(phones.qr, 48, 84, 328); ctx.globalAlpha = 1;
+    if (phones.code) {
+      text('SIN CÁMARA: CONTROLLER.PLUS, "ENTER CODE"', 212, 430, { align: 0.5, scale: 1, color: '#cfc6f2' });
+      text(phones.code, 212, 450, { align: 0.5, scale: 5 });
+    }
+    ['1. ESCANEÁ EL QR CON LA CÁMARA DEL CELU', '2. TOCÁ "JOIN IN YOUR BROWSER" (SIN APP)', '3. PONÉ TU NOMBRE Y TOCÁ "PLAY"'].forEach((l, i) => text(l, 408, 90 + i * 26));
+    const solo = run?.heroes.length === 1;
+    this.drawSeat(0, 178, P1_COLOR, solo, solo ? 'TAMBIÉN SIRVEN EL TECLADO Y EL JOYSTICK' : 'O UN SEGUNDO CELULAR, CON EL MISMO QR');
+    this.drawSeat(1, 242, PINK, !solo, solo ? 'ENTRA EN LA PRÓXIMA PARTIDA DE A DOS' : 'TAMBIÉN SIRVE EL TECLADO');
+    const next = waiting()[0];
+    if (!phones.online) text(`SE CORTÓ LA CONEXIÓN. RECONECTANDO${dots()}`, 408, 312, { color: GOLD });
+    else if (next) text(`${nameOf(next)} ESPERA QUE LE DEN UN LUGAR.`, 408, 312, { color: GOLD });
+  }
+  /** `wanted`: the seat that the next phone takes. */
+  drawSeat(i, y, color, wanted, also) {
+    const p = seated(i);
+    panel(400, y, 512, 56, p?.connected ? color : '#3a3160');
+    text(`P${i + 1}`, 418, y + 18, { scale: 3, color });
+    const [words, small, tone] = !p ? [wanted ? `ESPERANDO UN CELULAR${dots()}` : i ? 'LIBRE' : 'TECLADO O JOYSTICK', also, DIM]
+      : p.connected ? [nameOf(p), 'CELULAR CONECTADO', GREEN] : [nameOf(p), 'SIN SEÑAL. LUGAR GUARDADO: AL VOLVER, SIGUE JUGANDO.', GOLD];
+    text(words, 476, y + 13); text(small, 476, y + 37, { scale: 1, color: tone });
+  }
+}
+
 function toggleMute() { save.muted = !save.muted; audio.setMuted(save.muted); store(); }
 
 function drawToasts() {
@@ -634,8 +808,8 @@ function drawToasts() {
   t.t++;
   const y = VIEW.h - 70 + Math.max(0, 1 - Math.min(t.t, 200 - t.t) / 14) * 90;
   panel(CX - 190, y, 380, 56, GOLD);
-  drawFrame(ctx, 'ui_pickups', 10, CX - 158, y + 28);
-  text('LOGRO DESBLOQUEADO', CX - 126, y + 12, { scale: 1, color: GOLD });
+  drawFrame(ctx, 'ui_pickups', t.icon ?? 10, CX - 158, y + 28);
+  text(t.head ?? 'LOGRO DESBLOQUEADO', CX - 126, y + 12, { scale: 1, color: GOLD });
   text(t.title, CX - 126, y + 28);
   if (t.t > 200) toasts.shift();
 }
@@ -643,6 +817,9 @@ function drawToasts() {
 function tick() {
   clock++;
   pollPads();
+  // Off the phones screen only a free P2 is on offer; on it, whichever seat this game needs first.
+  pollPhones(phoneView, !(screen instanceof PhoneLobby) ? [1] : run?.heroes.length === 1 ? [0, 1] : [1, 0]);
+  for (const e of phones.events.splice(0)) phoneNews(e);
   const p = takePresses();
   if (p.has('mute') && !(screen.entry)) toggleMute();
   pointer.used = false;
@@ -678,6 +855,8 @@ export async function boot(root) {
   canvas.addEventListener('pointerup', e => { audio.unlock(); place(e); pointer.tap = true; });
   if (matchMedia('(pointer: coarse)').matches) { input.device = 'touch'; root.classList.add('touch'); }
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen instanceof Play) show(new Pause(screen)); });
+
+  findPhones().then(() => { if (phones.available && screen instanceof Title) screen.enter(); }); // a late answer still adds the entry
 
   const note = s => { ctx.fillStyle = '#080412'; ctx.fillRect(0, 0, VIEW.w, VIEW.h); center(s, 260, { scale: 3, color: GREEN }); };
   note('CALENTANDO EL AGUA...');

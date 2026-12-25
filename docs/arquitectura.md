@@ -5,6 +5,7 @@ La decisión central: **la simulación no sabe que existe un navegador.** `src/s
 ```mermaid
 flowchart LR
   I[input.js<br/>teclado, joystick, táctil] -->|botones por jugador| G[game.js<br/>pantallas y bucle]
+  P[phones.js<br/>celulares, opcional] -->|botones y menú| I
   G -->|"world.step(inputs)"| W[sim/world.js<br/>simulación]
   W -->|eventos| G
   G -->|efectos y música| A[audio.js]
@@ -27,7 +28,8 @@ flowchart LR
 | [`src/game.js`](../src/game.js) | Pantallas, HUD, historia, ranking y bucle principal |
 | [`src/render.js`](../src/render.js) | Dibujo del mundo y atmósfera |
 | [`src/assets.js`](../src/assets.js) | Carga del atlas y de las imágenes por nivel |
-| [`src/input.js`](../src/input.js) | Teclado, joystick y táctil en un solo estado |
+| [`src/input.js`](../src/input.js) | Teclado, joystick, táctil y celulares en un solo estado |
+| [`src/phones.js`](../src/phones.js) | Sala de [celulares](celular.md): quién ocupa cada lugar, qué muestra cada teléfono y qué aprieta |
 | [`src/audio.js`](../src/audio.js), [`src/songs.js`](../src/songs.js) | Sintetizador y partituras |
 | [`src/font.js`](../src/font.js), [`src/save.js`](../src/save.js) | Tipografía de píxeles y guardado |
 
@@ -81,13 +83,14 @@ La capa cercana lleva un velo de color y los personajes un halo tenue. Sin eso, 
 
 ## Pruebas
 
-`npm test` corre 83 pruebas con el ejecutor de Node:
+`npm test` corre 100 pruebas con el ejecutor de Node:
 
 | Archivo | Qué garantiza |
 |---|---|
 | [`completable.test.js`](../tests/completable.test.js) | Los 11 niveles se terminan con los 5 personajes |
 | [`rules.test.js`](../tests/rules.test.js) | Mínimos de la consigna, ocho direcciones al girar, vidas, checkpoints, armas, escudos, hielo, cooperativo |
 | [`audio.test.js`](../tests/audio.test.js) | Canciones bien formadas y audio seguro sin WebAudio |
+| [`phones.test.js`](../tests/phones.test.js) | Celulares: lugares, cortes, regresos y botones a la vez. Tres de sus pruebas usan el SDK real y se saltean si no está instalado |
 
 **Lo que no prueban:** el bot es invulnerable. Demuestra que hay camino y que cada jefe cae, no que la dificultad sea justa. El dibujo tampoco tiene pruebas automáticas.
 

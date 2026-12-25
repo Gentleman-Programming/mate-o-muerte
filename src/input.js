@@ -21,7 +21,10 @@ const presses = new Set();
 const touch = Object.fromEntries(ACTIONS.map(a => [a, false]));
 let secret = [];
 let padBefore = [];
-export const input = { coop: false, device: 'keyboard', konami: false, padCount: 0 };
+/** padFirst: a lone pad belongs to P1 in co-op, because P2 has a phone. */
+export const input = { coop: false, device: 'keyboard', konami: false, padCount: 0, padFirst: false };
+/** What each player's phone holds down, filled in by phones.js; null without a phone. */
+export const phonePads = [null, null];
 
 const held = list => list.some(k => keys.has(k));
 
@@ -67,16 +70,17 @@ export function pollPads() {
   padBefore = now;
 }
 
-/** In co-op a single pad belongs to the second player. */
+/** In co-op a single pad belongs to the second player, unless they play with a phone. */
 export function readPlayer(index) {
   const map = input.coop ? COOP[index] : SOLO;
   const state = Object.fromEntries(ACTIONS.map(a => [a, held(map[a])]));
-  const mine = input.coop ? padBefore[padBefore.length > 1 ? index : index - 1] : padBefore[0];
-  for (const a of ACTIONS) state[a] ||= !!mine?.[a] || (index === 0 && touch[a]);
+  const mine = input.coop ? padBefore[padBefore.length > 1 || input.padFirst ? index : index - 1] : padBefore[0];
+  for (const a of ACTIONS) state[a] ||= !!mine?.[a] || !!phonePads[index]?.[a] || (index === 0 && touch[a]);
   return state;
 }
 
 export function controlNames(index = 0) {
+  if (phonePads[index]) return { move: 'STICK', jump: 'SALTO', shoot: 'FUEGO', special: 'ESPECIAL', swap: 'ARMA', lock: 'FIJAR' };
   if (input.device === 'touch') return { move: 'STICK', jump: 'SALTO', shoot: 'FUEGO', special: 'ESP', swap: 'ARMA', lock: '-' };
   if (input.device === 'pad') return { move: 'STICK', jump: 'A', shoot: 'X', special: 'Y', swap: 'B', lock: 'RB' };
   if (input.coop) return index ? { move: 'FLECHAS', jump: 'L', shoot: 'K', special: 'O', swap: 'I', lock: 'U' } : { move: 'WASD', jump: 'G', shoot: 'F', special: 'H', swap: 'R', lock: 'T' };

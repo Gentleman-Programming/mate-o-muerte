@@ -36,6 +36,10 @@ function glyph(ch, color) {
   return c;
 }
 
+/** Only what the font can draw, for names that people type on their phones. */
+export const printable = s => [...String(s).normalize('NFC').toUpperCase()]
+  .map(ch => [ch, ch.normalize('NFD')[0]].find(c => c === ' ' || GLYPHS[ACCENTS[c] ?? c]) ?? '').join('').trim();
+
 export const textWidth = (s, scale = 2) => String(s).length * CHAR_W * scale - scale;
 
 /** align: 0 left, 0.5 center, 1 right. A dark copy underneath keeps text readable on any art. */

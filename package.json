@@ -7,6 +7,7 @@
   "description": "MATE O MUERTE: a retro run & gun for the Gentleman Game Jam",
   "scripts": {
     "start": "node tools/serve.mjs",
+    "celular": "node tools/celular.mjs",
     "test": "node --test"
   }
 }
